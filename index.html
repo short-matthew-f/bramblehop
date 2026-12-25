@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#126ab5">
+<meta name="description" content="A little fox, six sky islands and 108 lost bells. A platform adventure for touch and keyboard.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bramble Hop">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Bramble Hop</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<canvas id="world" aria-label="Bramble Hop platform adventure"></canvas>
+<section id="home">
+<svg viewBox="0 0 480 240" id="title" role="img" aria-label="Bramble Hop">
+ <defs>
+  <linearGradient id="top" x2="0" y2="1"><stop stop-color="#fffdb1"/><stop offset=".57" stop-color="#ffdf3c"/><stop offset="1" stop-color="#ff9911"/></linearGradient>
+  <linearGradient id="lower" x2="0" y2="1"><stop stop-color="#f8ffb6"/><stop offset=".53" stop-color="#beef34"/><stop offset="1" stop-color="#52cd33"/></linearGradient>
+  <g id="letters"><text x="240" y="107" fill="url(#top)" font-size="107">BRAMBLE</text><text x="240" y="203" fill="url(#lower)" font-size="138">HOP</text></g>
+  <path id="sparkle" d="M0 -22Q2 -2 16 0Q2 2 0 22Q-2 2 -16 0Q-2 -2 0 -22" fill="#fff188" stroke="#fff" stroke-width="3"/>
+  <g id="leaf" stroke="#3e2640" stroke-width="6" stroke-linejoin="round"><path d="M6 1 Q-24 2 -39 -35 Q3 -40 6 1" fill="#a6ee39"/><path d="M4 3 Q-20 -7 -39 7 Q-12 28 4 3" fill="#61d343"/></g>
+ </defs>
+ <g transform="rotate(-4 240 120)" stroke-linejoin="round" text-anchor="middle" paint-order="stroke">
+  <use href="#leaf" transform="translate(112 155)"/><use href="#leaf" transform="translate(365 157) scale(-1 1)"/>
+  <use href="#letters" y="8" stroke="#392239" stroke-width="22"/>
+  <use href="#letters" stroke="#392239" stroke-width="21"/>
+  <use href="#letters" y="5" stroke="#904029" stroke-width="6"/>
+  <use href="#letters" y="-2" stroke="#fffad0" stroke-width="3"/>
+  <use href="#sparkle" x="47" y="130"/><use href="#sparkle" x="410" y="157"/>
+ </g>
+</svg>
+<div id="menu">
+<button class="gold big" data-do="play" id="play"></button>
+<div class="row"><button data-do="map"><i data-icon="map"></i>Map</button><button data-do="shop"><i data-icon="bag"></i>Gear</button></div>
+</div>
+</section>
+<section id="islands" hidden>
+<div id="islandHead" class="row">
+<button data-do="prev" aria-label="Previous island" class="circle"><i data-icon="left"></i></button>
+<div id="islandName"></div>
+<button data-do="next" aria-label="Next island" class="circle"><i data-icon="right"></i></button>
+</div>
+<div id="course" class="row"></div>
+</section>
+<div id="bar" class="bar">
+<button class="circle" data-do="home" id="back" aria-label="Home" hidden><i data-icon="home"></i></button>
+<div class="pill" id="totals"></div>
+<button class="circle end" data-do="settings" aria-label="Settings and help"><i data-icon="gear"></i></button>
+</div>
+<section id="game" hidden>
+<div class="bar"><div id="stats" class="pill"></div><button data-do="pause" class="circle end" aria-label="Pause"><i data-icon="pause"></i></button></div>
+<div id="boss" hidden></div>
+<div id="hint" hidden></div>
+<div id="controls">
+<div class="row"><button data-input="left" aria-label="Left"><i data-icon="left"></i></button><button data-input="right" aria-label="Right"><i data-icon="right"></i></button></div>
+<div class="row"><button data-input="spin" id="spin"><i data-icon="spin"></i>Spin</button><button class="gold" data-input="jump"><i data-icon="up"></i>Jump</button></div>
+</div>
+</section>
+</main>
+<dialog id="modal"></dialog>
+<script src="islands.js"></script>
+<script src="art.js"></script>
+<script src="paint.js"></script>
+<script src="game.js"></script>
+<script src="updates.js"></script>
+</body>
+</html>
