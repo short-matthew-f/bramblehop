@@ -8,10 +8,12 @@ Guide a scarf-wearing fox across 36 courses on six sky islands. Jump on enemies,
 
 | Move | Touch | Keyboard |
 | --- | --- | --- |
-| Walk or turn | Hold either arrow | Left / Right or A / D |
-| Jump higher | Hold Jump | Space, W, Up or Z |
-| Spin | Tap Spin | X or Shift |
+| Walk or turn | Hold or slide between arrows | Left / Right or A / D |
+| Jump higher | Hold Jump or the right side of the scene | Space, W, Up or Z |
+| Spin | Tap or hold Spin | X or Shift |
 | Pause | Tap the pause icon | Escape or P |
+
+Tap Jump for a short hop. Slide from Jump onto Spin for an aerial attack. The shadow tracks the landing surface. Tap an arrow to inch forward or lift to brake.
 
 Pink springs launch automatically. Feathers grant an aerial jump, sparks let you throw fire, and shields absorb a hit. Stomp a boss or spin when it rests.
 

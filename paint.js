@@ -79,15 +79,16 @@ function finishArch(x,t,locked){
  bell(0,-57,2.5,t,locked);if(!locked)shine(20,-68,10);back()
 }
 function snapCam(){
- cam=run?clamp(run.x-W/zoom*.36,-30,run.level.end-W/zoom+25):0;cy=run?-H/zoom*.64:0
+ cam=run?clamp(run.x-W/zoom*.38,-30,run.level.end-W/zoom+25):0;cy=run?-H/zoom*.64+clamp(run.y+Math.max(100,H/zoom*.3),-225,0):0
 }
 function play(t,dt){
  const r=run,L=r.level,width=W/zoom,height=H/zoom;
  const stop=r.guard&&!r.guard.dead;
- const target=stop?L.arena+150-width*.5:clamp(r.x-width*(r.face===1?.36:.53),-30,L.end-width+25);
- cam+=(target-cam)*Math.min(1,dt*7);
- const dy=clamp(r.y+66,-225,0);
- cy+=(-height*.64+dy-cy)*Math.min(1,dt*5);
+ // Allow small backtracks without moving the world under the player's feet.
+ if(stop)cam+=(L.arena+150-width*.5-cam)*Math.min(1,dt*10);
+ else cam=clamp(clamp(cam,r.x-width*.54,r.x-width*.38),-30,L.end-width+25);
+ const dy=clamp(r.y+Math.max(100,height*.3),-225,0);
+ cy+=(-height*.64+dy-cy)*Math.min(1,dt*10);
  backdrop(L.zone,t,saveData.reduced?0:cam*zoom,H*.7);
  g.save();g.scale(zoom,zoom);g.translate(-cam,-cy);
  const near=(x,w=40)=>x+w>cam-90&&x<cam+width+90;
@@ -108,7 +109,14 @@ function play(t,dt){
   }
   oval(o.x,o.y,10,10,'#ff6724','#84224d',2);shine(o.x,o.y,8)
  }
- if(r.floor!==-1)oval(r.x,r.y+2,15,3,'#30102645');
+ // Track the surface directly below, including moving and one-way platforms.
+ let landing=Infinity;
+ for(const b of L.platforms)if(!b.gone&&b.x<r.x+9&&b.x+b.w>r.x-9&&b.y>=r.y-.1)landing=Math.min(landing,b.y);
+ if(landing<Infinity){
+  const air=landing>r.y+5;
+  oval(r.x,landing+2,air?11:15,3,air?'#30102689':'#30102645');
+  if(air)line(r.x-6,landing,r.x+6,landing,'#fffeca',2)
+ }
  fox(r.x,r.y,1,r.face,t,saveData.skin,r);
  for(const p of particles){
   p.x+=p.v*dt;p.y+=p.vy*dt;p.vy+=550*dt;p.life-=dt;

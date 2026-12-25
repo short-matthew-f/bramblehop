@@ -107,7 +107,7 @@ function start(id,reset=false){
  const resume=!reset&&run&&!run.won&&id===run.level.id;
  if(!resume)enter(id);
  show('play');
- if(resume)hint('Welcome back!');else if(id===0&&!saveData.clears[0])hint('Hold jump to go higher · Spin to attack',4);
+ if(resume)hint('Welcome back!');else if(id===0&&!saveData.clears[0])hint('Tap to hop · Hold to jump higher',4);
  else hint(label(id)+'  '+stageName(id)+(id%6===1?' · Find the hidden key':''),2.5)
 }
 function course(){
@@ -149,7 +149,7 @@ function settings(scroll=0){
  const active=mode==='play';
  panel('How to play',
  row(button('sound',saveData.quiet?'Sound off':'Sound on'),button('motion',saveData.reduced?'Motion low':'Motion full'))+
- '<p><b>Move</b> with the arrows or A / D. Hold Jump (Space, ↑ or Z) for height. Stomp enemies for a bounce. Spin (X or Shift) to attack or deflect fire. Press Esc to pause.</p>'+
+ '<p><b>Move</b> with the arrows or A / D. Slide across the arrow pad to turn. Lift to brake. Tap Jump or the right side of the scene for a hop, or hold for height (Space, ↑ or Z). The shadow shows your landing spot.</p><p><b>Spin</b> with X or Shift to attack or deflect fire. Hold to repeat. Slide from Jump onto Spin to attack in midair. Stomp enemies for a bounce. Press Esc to pause.</p>'+
  '<p><b>Hit crates from below.</b> A feather gives a second jump, a spark makes your spin shoot fire and a shield blocks one hit. Pink pads launch you automatically.</p>'+
  '<p><b>Ring the big bell</b> to finish. Flags heal and save your position. On boss courses, stomp the crown or spin when the boss rests.</p>'+
  '<p><b>Explore.</b> Each second course hides a key and a high purple door. Take that exit to reach a shortcut course. Finish either way to save your three little bells. Spend honey on outfits and equip charms in Gear. Bring all 108 bells home to earn a crown.</p>'+
@@ -202,30 +202,80 @@ modal.oncancel=e=>{e.preventDefault();actions[modal.dataset.close]()};
 const held=new Map(),keys={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'jump',KeyW:'jump',Space:'jump',KeyZ:'jump',ShiftLeft:'spin',ShiftRight:'spin',KeyX:'spin'};
 const pads=[...document.querySelectorAll('[data-input]')];
 const active=()=>mode==='play'&&!modal.open&&!run.won&&!document.hidden;
-let direction=0,high=false;
+let direction=0,high=false,spinning=false,nudge=0,nudgeTicks=0;
 function inputs(){
- const set=new Set(held.values());
- direction=Number(set.has('right'))-Number(set.has('left'));high=set.has('jump');
- for(const b of pads)b.classList.toggle('down',set.has(b.dataset.input))
+ direction=0;high=spinning=false;
+ // Last direction wins when switching thumbs or overlapping key presses.
+ for(const {key,jumping} of held.values()){
+  if(key==='left'||key==='right')direction=key==='left'?-1:1;
+  if(key==='jump'||jumping)high=true;
+  if(key==='spin')spinning=true
+ }
+ const on={left:direction<0,right:direction>0,jump:high,spin:spinning};
+ for(const b of pads)b.classList.toggle('down',on[b.dataset.input])
 }
-function clearInputs(){held.clear();inputs()}
-function press(id,key){
+function clearInputs(){
+ held.clear();nudgeTicks=0;inputs();
+ if(run){run.buffer=run.spinQueue=0}
+}
+function press(id,key,area){
  if(!active()||held.has(id))return;
- audioOn();held.set(id,key);inputs();
- if(key==='jump')run.buffer=.13;
- if(key==='spin')spin()
+ held.set(id,{key,area});inputs();
+ if(key==='left'||key==='right'){
+  // A tap that lands entirely between frames still moves a few pixels from rest.
+  nudge=direction;nudgeTicks=run.floor>=0&&Math.abs(run.v)<20?5:0
+ }
+ if(key==='jump')run.buffer=.15;
+ if(key==='spin'){run.spinQueue=.13;spin()}
+ audioOn()
 }
 function release(id){if(held.delete(id))inputs()}
-for(const b of pads){
- b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(e.pointerId,b.dataset.input)};
- b.onpointermove=e=>{
-  if(!held.has(e.pointerId)||!['left','right'].includes(b.dataset.input))return;
-  const k=document.elementFromPoint(e.clientX,e.clientY)?.closest('[data-input]')?.dataset.input;
-  if(k==='left'||k==='right'){held.set(e.pointerId,k);inputs()}
- };
- b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>release(e.pointerId);
- b.oncontextmenu=e=>e.preventDefault()
+const playfield=document.querySelector('main');
+function padBounds(){
+ const [left,right,spin,jump]=pads.map(b=>b.getBoundingClientRect());
+ const bounds=playfield.getBoundingClientRect();
+ return {
+  axis:(left.right+right.left)/2,edge:(spin.right+jump.left)/2,
+  top:Math.min(left.top,spin.top,jump.top)-Math.min(36,left.height*.38),
+  end:Math.min(right.right+30,(right.right+spin.left)/2),
+  start:Math.max(spin.left-27,(right.right+spin.left)/2),
+  mid:bounds.left+bounds.width/2
+ }
 }
+playfield.addEventListener('pointerdown',e=>{
+ if(!active()||e.button!==0||e.target.closest('[data-do]'))return;
+ const a=padBounds(),x=e.clientX,y=e.clientY;
+ let key=e.target.closest('[data-input]')?.dataset.input;
+ if(!key){
+  if(x<=a.end&&y>=a.top)key=x<a.axis?'left':'right';
+  else if(x>=a.mid)key=x>=a.start&&x<a.edge&&y>=a.top?'spin':'jump';
+  else return
+ }
+ e.preventDefault();playfield.setPointerCapture(e.pointerId);
+ a.move=key==='left'||key==='right';
+ press(e.pointerId,key,a)
+});
+playfield.addEventListener('pointermove',e=>{
+ const state=held.get(e.pointerId);if(!state||!active())return;
+ const a=state.area,x=e.clientX,y=e.clientY;
+ if(a.move){
+  // The middle of the rocker brakes. Sliding off it never switches to an attack.
+  const key=y<a.top-18||x>a.end+8||Math.abs(x-a.axis)<6?'':x<a.axis?'left':'right';
+  if(key!==state.key){nudgeTicks=0;state.key=key;inputs()}
+ }else if(y>=a.top&&x>=a.start&&state.key==='jump'&&x<a.edge-8){
+  // Roll the same thumb onto Spin without cutting the current jump short.
+  state.key='spin';state.jumping=true;run.spinQueue=.13;spin();inputs()
+ }else if(y>=a.top&&state.key==='spin'&&x>a.edge+8){
+  state.key='jump';if(!state.jumping)run.buffer=.15;inputs()
+ }
+});
+for(const name of ['pointerup','pointercancel','lostpointercapture']){
+ playfield.addEventListener(name,e=>{
+  if(name!=='pointerup'&&held.get(e.pointerId)?.area.move)nudgeTicks=0;
+  release(e.pointerId)
+ })
+}
+playfield.addEventListener('contextmenu',e=>{if(active())e.preventDefault()});
 window.addEventListener('keydown',e=>{
  if(modal.open||e.metaKey||e.altKey||e.ctrlKey)return;
  if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)pause();return}
@@ -255,7 +305,9 @@ function frame(now){
  if(active()){
   budget+=dt;
   while(budget>=1/120&&!run.won){
-   step(1/120,direction,high);budget-=1/120
+   step(1/120,direction||(nudgeTicks?nudge:0),high,spinning);
+   if(nudgeTicks)nudgeTicks--;
+   budget-=1/120
   }
   hud();saveTime+=dt;
   if(saveTime>=1){persist();saveTime=0}
@@ -263,5 +315,5 @@ function frame(now){
  }else budget=0;
  render(dt)
 }
-new ResizeObserver(resize).observe(screenCanvas);
+new ResizeObserver(()=>{clearInputs();resize()}).observe(screenCanvas);
 show('home');requestAnimationFrame(frame);

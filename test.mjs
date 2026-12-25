@@ -45,6 +45,17 @@ function test(assert){
  enter(0);assert.equal(run.hp,4);equip(0);
  enter(0);run.buffer=.13;tick(26,0,false);const short=run.y;
  enter(0);run.buffer=.13;tick(50);assert.ok(run.y<short-35);tick(65);assert.equal(Math.abs(run.y),0);
+ // Short stops, air reversals, a late ledge jump and an early landing press.
+ enter(0);tick(18,1);const stop=run.x;tick(12);
+ assert.ok(run.x-stop<5&&run.v===0);
+ tick(15,1);run.buffer=.15;tick(4,1);const turn=run.x;tick(11,-1);
+ assert.ok(run.v<0&&run.x-turn<7);
+ enter(0);run.x=run.level.sections[1].x+5*tile+8;run.floor=run.level.platforms.find(p=>p.x===run.level.sections[1].x).index;
+ tick(10,1);assert.equal(run.floor,-1);run.buffer=.15;tick(1,1);assert.ok(run.vy<0);
+ enter(0);run.floor=-1;run.coyote=0;run.y=-12;run.vy=140;run.buffer=.15;tick(12);
+ assert.ok(run.vy<0);
+ run.cool=.08;run.spinQueue=.13;tick(12);assert.ok(run.spin>0);
+ enter(0);
  const crate=run.level.platforms.find(o=>o.type==='crate');
  run.x=crate.x+14;run.hp=2;run.buffer=.13;tick(50);assert.ok(crate.spent&&run.hp===3);
  const bug=run.level.foes[0];run.x=bug.x;run.y=bug.y-24;run.vy=50;tick(5);assert.ok(bug.dead&&run.vy<0);

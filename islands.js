@@ -149,7 +149,7 @@ function build(id){
 function enter(id){
  if(!unlocked(id))return false;
  const level=build(id);
- run={level,x:75,y:0,v:0,vy:0,face:1,hp:hearts(),floor:0,coyote:.11,buffer:0,spin:0,cool:0,immune:0,
+ run={level,x:75,y:0,v:0,vy:0,face:1,hp:hearts(),floor:0,coyote:.125,buffer:0,spin:0,cool:0,immune:0,
   power:'',flap:true,key:false,drops:0,bells:[],chain:0,time:0,checkpoint:75,shots:[],bullets:[],falls:0,guard:null,won:false};
  saveData.focus=id;mode='play';return true;
 }
@@ -177,7 +177,7 @@ const surface=()=>run.level.platforms[run.floor];
 function damage(dir=1,fall=false){
  const r=run;if(!fall&&r.immune>0)return;
  if(r.power!=='shield'||fall)r.hp--;
- r.power='';r.spin=0;r.boost=false;
+ r.power='';r.spin=0;r.boost=false;r.spinQueue=0;
  if(fall||r.hp<=0){
   saveData.failures++;r.falls++;r.x=r.checkpoint;r.y=-12;r.v=r.vy=0;r.floor=-1;r.buffer=r.coyote=0;
   if(r.hp<=0)r.hp=hearts();
@@ -193,7 +193,7 @@ function collect(n=1){
 function bounce(v){run.vy=-v;run.floor=-1;run.coyote=0;run.flap=true;run.buffer=0;emit('bounce')}
 function spin(){
  const r=run;if(!r||r.won||r.cool>0)return;
- r.spin=.26;r.cool=saveData.charm===3?.32:.6;
+ r.spinQueue=0;r.spin=.26;r.cool=saveData.charm===3?.32:.6;
  if(r.floor<0&&r.vy>0)r.vy=Math.min(r.vy,46);
  if(r.power==='spark')r.shots.push({x:r.x,y:r.y-15,v:r.face*395,life:1.1});
  emit('spin')
@@ -209,13 +209,18 @@ function bump(b){
 function move(dt,dir,jump){
  const r=run,L=r.level;
  const base=surface();
- r.buffer=Math.max(0,r.buffer-dt);r.coyote=base && !base.gone ? .11 :Math.max(0,r.coyote-dt);
+ r.buffer=Math.max(0,r.buffer-dt);r.coyote=base && !base.gone ? .125 :Math.max(0,r.coyote-dt);
  if(r.buffer>0&&(r.coyote>0||r.flap&&(r.power==='feather'||saveData.charm===4))){
   if(!r.coyote)r.flap=false;
-  r.buffer=r.coyote=0;r.floor=-1;r.vy=-453;emit('jump')
+  r.buffer=r.coyote=0;r.floor=-1;r.boost=false;r.vy=-453;emit('jump')
  }
  if(dir)r.face=dir;
- const target=dir*204,acc=(base?.type==='ice'?405:base?1510:1060)*dt;
+ // Braking and steering have their own rates. A quick correction shouldn't
+ // cost a full tile of runway, even at the top of a jump.
+ const braking=!dir||dir*r.v<0;
+ const grip=base?.type==='ice'?(braking?710:520):
+  base?(braking?4200:2450):(braking?3150:2040);
+ const target=dir*204,acc=grip*dt;
  r.v+=clamp(target-r.v,-acc,acc);
  const step=(r.v+(base?.type==='belt'?-52:0))*dt;
  const oldX=r.x;r.x+=step;
@@ -228,7 +233,10 @@ function move(dt,dir,jump){
   if(r.x-10<b.x+b.w&&oldX-10>=b.x+b.w-.01){r.x=b.x+b.w+10;r.v=0}
  }
  const oldY=r.y;
- const gravity=!jump&&r.vy<0&&!r.boost?2100:1060;
+ // Cap the rise on release. A spring always provides its full launch.
+ const cut=!jump&&r.vy<0&&!r.boost;
+ if(cut)r.vy=Math.max(r.vy,-274);
+ const gravity=cut?1320:1060;
  r.vy=Math.min(720,r.vy+gravity*dt);
  if(r.vy>=0)r.boost=false;
  r.y+=r.vy*dt;r.floor=-1;
@@ -314,11 +322,13 @@ function keeper(dt,jump){
   return Math.abs(o.x-L.arena-155)<183
  })
 }
-function step(dt,dir,held){
+function step(dt,dir,held,spinning=false){
  const r=run;if(!r||r.won)return;
  const L=r.level;
  r.time+=dt;
  for(const k of ['spin','cool','immune'])r[k]=Math.max(0,r[k]-dt);
+ if(spinning||r.spinQueue>0)spin();
+ if(r.spinQueue>0)r.spinQueue=Math.max(0,r.spinQueue-dt);
  for(const b of L.platforms){
   b.prev=b.y;
   if(b.type==='ferry'){
