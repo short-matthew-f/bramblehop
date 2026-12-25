@@ -90,7 +90,7 @@ function show(next){
  if(run?.won)run=null;
  $('home').hidden=mode!=='home';$('islands').hidden=mode!=='map';
  $('bar').hidden=mode==='play';$('game').hidden=mode!=='play';$('back').hidden=mode!=='map';
- if(mode==='play'){hud();snapCam();budget=0}
+ if(mode==='play'){hud();budget=0}
  else{
   wallet();
   if(mode==='map'){

@@ -1,9 +1,36 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-new Function('assert',readFileSync(new URL('./islands.js',import.meta.url),'utf8')+'\n('+test.toString()+')(assert)')(assert);
+const sources=['islands.js','paint.js'].map(file=>readFileSync(new URL(file,import.meta.url),'utf8')).join('\n');
+new Function('assert',sources+'\n('+test.toString()+')(assert)')(assert);
 function test(assert){
  const dt=1/120;
  function tick(n,dir=0,held=true){for(let i=0;i<n;i++)step(dt,dir,held)}
+ // Portrait, landscape and desktop. Follow in both directions and
+ // reverse repeatedly inside the steady section without shifting a pixel.
+ for(const width of [392,731,860]){
+  let x=1500,left=x-width/2;const track={edge:x};
+  function walk(dx){
+   const next=followX(left,track,x+dx,width,6000);
+   assert.ok((next-left)*dx>=0&&Math.abs(next-left)<=Math.abs(dx)*1.03);
+   x+=dx;left=next
+  }
+  for(const sign of [1,-1]){
+   for(let i=0;i<200;i++)walk(sign*3);
+   const anchor=left;
+   for(let turn=0;turn<5;turn++){
+    for(let i=0;i<30;i++)walk(-sign*3);
+    for(let i=0;i<30;i++)walk(sign*3);
+    walk(0)
+   }
+   assert.equal(left,anchor);
+   const framing=(x-left)/width;
+   assert.ok(Math.abs(x-width*framing-left)<1e-8);
+   assert.ok(Math.abs(framing-.5)<.151)
+  }
+  // Defeat a keeper at the edge, stand still and step toward center.
+  assert.equal(followX(0,{edge:25},25,width,6000),0);
+  assert.equal(followX(0,{edge:25},30,width,6000),0)
+ }
  const rooms=new Map();
  assert.equal(unlocked(1),false);
  assert.equal(enter(4),false);

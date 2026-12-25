@@ -78,15 +78,40 @@ function finishArch(x,t,locked){
  path('M-50 -108 Q0 -141 50 -108Z','#56b649',ink,2);
  bell(0,-57,2.5,t,locked);if(!locked)shine(20,-68,10);back()
 }
-function snapCam(){
- cam=run?clamp(run.x-W/zoom*.38,-30,run.level.end-W/zoom+25):0;cy=run?-H/zoom*.64+clamp(run.y+Math.max(100,H/zoom*.3),-225,0):0
+// Scroll only for distance actually travelled into either outer band.
+// A turn, a stop or a jump in place cannot move the horizontal camera.
+function followX(left,track,x,width,end){
+ const fraction=(x-left)/width;
+ const side=fraction>.5?1:-1;
+ const beyond=((side>0?fraction:1-fraction)-.6)*width;
+ // Remember the furthest point in the scrolling band. Retracing the
+ // same ground must not ratchet the scenery forward on each turn.
+ const travel=Math.min(beyond,side*(x-track.edge));
+ if(travel<=0)return left;
+ track.edge=x;
+ const ease=Math.min(1,beyond/(width*.05));
+ // Recover extra space gradually when walking out of a boss arena.
+ const catchUp=clamp((beyond/width-.05)*4,0,.72);
+ return clamp(left+side*travel*(ease+catchUp),-30,end-width+25)
+}
+const track={edge:0};
+function snapCam(restore=false){
+ if(!run||mode!=='play')return;
+ const width=W/zoom,height=H/zoom;
+ const anchor=restore&&Number.isFinite(run.framing)?run.framing:.5;
+ track.edge=run.x;
+ cam=clamp(run.x-width*anchor,-30,run.level.end-width+25);
+ cy=-height*.64+clamp(run.y+Math.max(100,height*.3),-225,0)
 }
 function play(t,dt){
  const r=run,L=r.level,width=W/zoom,height=H/zoom;
  const stop=r.guard&&!r.guard.dead;
- // Allow small backtracks without moving the world under the player's feet.
- if(stop)cam+=(L.arena+150-width*.5-cam)*Math.min(1,dt*10);
- else cam=clamp(clamp(cam,r.x-width*.54,r.x-width*.38),-30,L.end-width+25);
+ if(stop){
+  const arena=L.arena+154-width*.5;
+  cam+=clamp(arena-cam,-320*dt,320*dt)
+  track.edge=r.x
+ }else cam=followX(cam,track,r.x,width,L.end);
+ r.framing=(r.x-cam)/width;
  const dy=clamp(r.y+Math.max(100,height*.3),-225,0);
  cy+=(-height*.64+dy-cy)*Math.min(1,dt*10);
  backdrop(L.zone,t,saveData.reduced?0:cam*zoom,H*.7);
@@ -186,5 +211,5 @@ function resize(){
  W=screenCanvas.clientWidth;H=screenCanvas.clientHeight;dpi=Math.min(2,devicePixelRatio);
  screenCanvas.width=Math.round(W*dpi);screenCanvas.height=Math.round(H*dpi);ctx.setTransform(dpi,0,0,dpi,0,0);
  zoom=Math.min(W/392,H/338,Math.max(W/860,H/650),1.88);
- snapCam();render(0)
+ snapCam(true);render(0)
 }
